@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vehicle Log">
+<title>Vehicle Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #060c12; color: #e8f4f8; font-family: 'DM Mono', 'Courier New', monospace; overscroll-behavior: none; }
+  body { max-width: 480px; margin: 0 auto; position: relative; }
+
+  /* ── Setup Screen ── */
+  #setup-screen {
+    position: fixed; inset: 0; background: #060c12; z-index: 1000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px 24px; text-align: center;
+  }
+  #setup-screen h1 { font-family: 'Syne', sans-serif; font-size: 26px; letter-spacing: 0.05em; margin-bottom: 6px; }
+  #setup-screen p { color: #3a6186; font-size: 11px; letter-spacing: 0.12em; margin-bottom: 32px; }
+  #setup-screen .info { color: #7eb8d4; font-size: 13px; line-height: 1.7; margin-bottom: 28px; }
+  #setup-screen .info strong { color: #e8f4f8; }
+  #api-key-input {
+    width: 100%; background: #0f1923; border: 1px solid #1e3a50; border-radius: 12px;
+    color: #e8f4f8; font-size: 14px; padding: 14px 16px; outline: none;
+    font-family: 'DM Mono', monospace; margin-bottom: 12px;
+  }
+  #setup-hint { color: #3a5a74; font-size: 11px; margin-bottom: 24px; line-height: 1.6; }
+  #setup-btn {
+    width: 100%; background: #3a6186; color: #fff; border: none; border-radius: 12px;
+    padding: 14px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
+    letter-spacing: 0.03em;
+  }
+  #setup-skip { margin-top: 14px; color: #2a4a64; font-size: 12px; cursor: pointer; text-decoration: underline; }
+
+  /* ── Header ── */
+  #header {
+    padding: 18px 16px 12px; border-bottom: 1px solid #0f2535;
+    background: #060c12; position: sticky; top: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  #header-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; letter-spacing: 0.05em; }
+  #header-sub { color: #3a6186; font-size: 10px; letter-spacing: 0.12em; margin-top: 2px; }
+  #settings-btn { background: none; border: none; color: #3a6186; font-size: 20px; cursor: pointer; padding: 4px; }
+
+  /* ── Bottom Nav ── */
+  #nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px; background: #060c12;
+    border-top: 1px solid #0f2535; display: grid; grid-template-columns: 1fr 1fr 1fr;
+    padding: 8px 0 28px; z-index: 200;
+  }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 4px 0; }
+  .nav-icon { font-size: 22px; }
+  .nav-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #2a4a64; transition: color 0.15s; }
+  .nav-label.active { color: #7eb8d4; }
+
+  /* ── Tabs ── */
+  .tab { display: none; padding: 16px 16px 120px; }
+  .tab.active { display: block; }
+
+  /* ── Upload Zone ── */
+  #upload-zone {
+    border: 2px dashed #3a6186; border-radius: 16px; padding: 24px 16px;
+    text-align: center; background: #0f1923; margin-bottom: 16px;
+  }
+  #upload-zone .zone-icon { font-size: 32px; margin-bottom: 10px; }
+  #upload-zone .zone-title { color: #7eb8d4; font-weight: 600; font-size: 15px; margin-bottom: 16px; }
+  #upload-zone .zone-hint { color: #3a5a74; font-size: 12px; margin-top: 12px; }
+  #preview-wrap { margin-bottom: 16px; position: relative; }
+  #preview-img { width: 100%; max-height: 260px; border-radius: 12px; object-fit: contain; background: #0f1923; border: 1px solid #1e3a50; display: block; }
+  #clear-img { position: absolute; top: 8px; right: 8px; background: rgba(6,12,18,0.8); border: none; border-radius: 50%; color: #e8f4f8; font-size: 18px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Buttons ── */
+  .btn { border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-family: inherit; letter-spacing: 0.03em; }
+  .btn-full { width: 100%; padding: 13px; font-size: 15px; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; }
+  .btn-primary { background: #3a6186; color: #e8f4f8; }
+  .btn-success { background: #2a7a4e; color: #fff; }
+  .btn-dark { background: #0f1923; color: #7eb8d4; border: 1px solid #1e3a50; }
+  .btn-navy { background: #1a3a5c; color: #7eb8d4; }
+  .btn-green { background: #1a3a2a; color: #7ed4a4; }
+  .btn-danger { background: #3a1a1a; color: #e07070; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+
+  /* ── Extracted rows ── */
+  #extracted-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .ext-row {
+    display: grid; grid-template-columns: 32px 1fr 1fr 1fr; gap: 6px; align-items: center;
+    background: #0f2535; border: 1px solid #3a6186; border-radius: 10px; padding: 8px 10px;
+    transition: opacity 0.15s;
+  }
+  .ext-row.deselected { background: #0a0f14; border-color: #1a2a38; opacity: 0.45; }
+  .ext-check { font-size: 16px; cursor: pointer; user-select: none; }
+
+  /* ── Inputs ── */
+  .field { width: 100%; background: #0f1923; border: 1px solid #1e3a50; border-radius: 10px; color: #e8f4f8; font-size: 15px; padding: 11px 14px; outline: none; font-family: inherit; }
+  .cell-input { width: 100%; background: #0a1520; border: 1px solid #1e3a50; border-radius: 7px; color: #e8f4f8; font-size: 13px; padding: 6px 8px; outline: none; font-family: inherit; }
+  .cell-mono { font-family: 'Courier New', monospace; font-weight: 700; }
+  .field-label { display: block; color: #3a6186; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; margin-bottom: 6px; margin-top: 14px; }
+  textarea.field { resize: vertical; }
+  input[type=date].field::-webkit-calendar-picker-indicator { filter: invert(0.6); }
+
+  /* ── Mode toggle ── */
+  .mode-toggle { display: flex; gap: 8px; margin-bottom: 20px; }
+  .mode-btn { flex: 1; padding: 10px 0; border-radius: 10px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; letter-spacing: 0.05em; text-transform: uppercase; background: #0f1923; color: #7eb8d4; }
+  .mode-btn.active { background: #3a6186; color: #fff; }
+
+  /* ── Log table ── */
+  #log-header { display: grid; grid-template-columns: 28px 1fr 1fr 1fr 36px; gap: 4px; padding: 6px 8px; margin-bottom: 4px; }
+  .log-hcell { color: #3a6186; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+  #log-list { display: flex; flex-direction: column; gap: 4px; }
+  .log-row {
+    display: grid; grid-template-columns: 28px 1fr 1fr 1fr 36px; gap: 4px;
+    align-items: center; background: #090e14; border: 1px solid #111a24;
+    border-radius: 10px; padding: 9px 8px;
+  }
+  .log-row.selected { background: #0f1f30; border-color: #3a6186; }
+  .log-date { color: #7eb8d4; font-size: 13px; }
+  .log-rego { color: #e8f4f8; font-family: 'Courier New', monospace; font-weight: 700; font-size: 14px; }
+  .log-co { color: #a0c8dc; font-size: 13px; }
+  .log-edit { cursor: pointer; text-align: center; font-size: 16px; }
+  .log-check { cursor: pointer; font-size: 14px; user-select: none; }
+  .edit-row { background: #0f2535; border-radius: 10px; padding: 8px; border: 1px solid #3a6186; margin-bottom: 4px; }
+  .edit-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .edit-btns { display: flex; gap: 6px; }
+  #empty-log { color: #3a5a74; text-align: center; padding: 40px; font-size: 14px; }
+  #log-count { color: #4a7a94; font-size: 12px; margin-bottom: 10px; letter-spacing: 0.06em; }
+  #log-filter { width: 100%; margin-bottom: 12px; }
+
+  /* ── Loading / Error / Toast ── */
+  #loading { text-align: center; padding: 24px; color: #7eb8d4; display: none; }
+  #loading .spin { font-size: 28px; display: inline-block; animation: spin 1s linear infinite; }
+  #extract-error { color: #e07070; text-align: center; padding: 12px; font-size: 14px; display: none; }
+  #toast {
+    position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
+    background: #1a1a2e; color: #e8f4f8; padding: 10px 20px; border-radius: 12px;
+    font-size: 13px; font-weight: 600; z-index: 9999; box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    letter-spacing: 0.03em; display: none; white-space: nowrap;
+  }
+  #extract-label { color: #7eb8d4; font-weight: 700; font-size: 13px; margin-bottom: 10px; letter-spacing: 0.08em; display: none; }
+  #save-bar { display: none; gap: 10px; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+</style>
+</head>
+<body>
+
+<!-- ── Setup Screen ── -->
+<div id="setup-screen">
+  <h1>VEHICLE LOG</h1>
+  <p>HIGH PERFORMANCE AUTO CARE</p>
+  <div class="info">
+    This app uses <strong>Claude AI</strong> to read registration plates from photos.<br><br>
+    You need a free Anthropic API key to use the image extraction feature.<br><br>
+    Get one at <strong>console.anthropic.com</strong>
+  </div>
+  <input id="api-key-input" type="password" placeholder="sk-ant-api03-..." autocomplete="off" spellcheck="false">
+  <div id="setup-hint">Your key is saved only on this device and never sent anywhere except Anthropic's API.</div>
+  <button id="setup-btn" class="btn btn-full btn-primary">Save & Start</button>
+  <div id="setup-skip">Skip — use manual entry only</div>
+</div>
+
+<!-- ── Main App ── -->
+<div id="app" style="display:none">
+
+  <div id="header">
+    <div>
+      <div id="header-title">VEHICLE LOG</div>
+      <div id="header-sub">HIGH PERFORMANCE AUTO CARE</div>
+    </div>
+    <button id="settings-btn" title="Settings">⚙️</button>
+  </div>
+
+  <!-- Extract Tab -->
+  <div id="tab-extract" class="tab active">
+    <div id="upload-zone">
+      <div class="zone-icon">📁</div>
+      <div class="zone-title">Choose how to add images</div>
+      <div class="btn-row" style="justify-content:center;margin-bottom:0">
+        <button class="btn btn-sm btn-navy" onclick="document.getElementById('file-library').click()">🖼 Photo Library</button>
+        <button class="btn btn-sm btn-dark" onclick="document.getElementById('file-camera').click()">📷 Camera</button>
+      </div>
+      <div class="zone-hint">Select multiple photos at once from Photo Library</div>
+    </div>
+    <div id="preview-wrap" style="display:none">
+      <div id="preview-thumbs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+      <button id="clear-img" style="width:100%">✕ Clear images</button>
+    </div>
+    <input type="file" id="file-library" accept="image/*" multiple style="display:none">
+    <input type="file" id="file-camera" accept="image/*" capture="environment" style="display:none">
+
+    <button id="extract-btn" class="btn btn-full btn-primary" style="display:none">🔍 Extract All Images</button>
+    <div id="loading"><div class="spin">⚙️</div><div id="loading-text" style="margin-top:8px;font-weight:600">Extracting…</div></div>
+    <div id="extract-error"></div>
+    <div id="extract-label">EXTRACTED — tap to deselect</div>
+    <div id="extracted-list"></div>
+    <div id="save-bar">
+      <button id="save-btn" class="btn btn-sm btn-success">✓ Save</button>
+      <button id="clear-extracted-btn" class="btn btn-sm btn-dark">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- Manual Tab -->
+  <div id="tab-manual" class="tab">
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="mode-single" onclick="setMode('single')">Single</button>
+      <button class="mode-btn" id="mode-bulk" onclick="setMode('bulk')">Bulk Paste</button>
+    </div>
+    <label class="field-label" style="margin-top:0">Date</label>
+    <input type="date" id="manual-date" class="field">
+    <label class="field-label">Company</label>
+    <input type="text" id="manual-company" class="field" value="Ezi" placeholder="Company">
+    <div id="single-section">
+      <label class="field-label">Registration</label>
+      <input type="text" id="manual-rego" class="field cell-mono" style="font-size:18px" placeholder="e.g. RMU752" oninput="this.value=this.value.toUpperCase()">
+      <button class="btn btn-full btn-primary" style="margin-top:16px" onclick="saveManualSingle()">+ Add Entry</button>
+    </div>
+    <div id="bulk-section" style="display:none">
+      <label class="field-label">Paste plates (dash or line separated)</label>
+      <textarea id="bulk-text" class="field cell-mono" rows="5" placeholder="RMU747-RKF562-RJD524&#10;or one per line"></textarea>
+      <button class="btn btn-full btn-primary" style="margin-top:16px" onclick="saveManualBulk()">+ Add All</button>
+    </div>
+  </div>
+
+  <!-- Log Tab -->
+  <div id="tab-log" class="tab">
+    <input type="text" id="log-filter" class="field" placeholder="🔍 Filter…" oninput="renderLog()">
+    <div class="btn-row">
+      <button class="btn btn-sm btn-navy" onclick="copyAll()">📋 Copy All</button>
+      <button class="btn btn-sm btn-green" onclick="exportCSV()">📊 Export CSV</button>
+      <button class="btn btn-sm btn-danger" id="delete-btn" style="display:none" onclick="deleteSelected()">🗑 Delete</button>
+    </div>
+    <div id="log-count"></div>
+    <div id="log-header">
+      <div class="log-hcell"></div>
+      <div class="log-hcell">DATE</div>
+      <div class="log-hcell">REGO</div>
+      <div class="log-hcell">CO.</div>
+      <div class="log-hcell"></div>
+    </div>
+    <div id="log-list"></div>
+  </div>
+
+</div>
+
+<div id="nav" style="display:none">
+  <div class="nav-item" onclick="showTab(0)">
+    <div class="nav-icon">📷</div>
+    <div class="nav-label active" id="nav0">Extract</div>
+  </div>
+  <div class="nav-item" onclick="showTab(1)">
+    <div class="nav-icon">✏️</div>
+    <div class="nav-label" id="nav1">Manual</div>
+  </div>
+  <div class="nav-item" onclick="showTab(2)">
+    <div class="nav-icon">📋</div>
+    <div class="nav-label" id="nav2">Log</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'vehicle_log_entries';
+const API_KEY_KEY = 'vehicle_log_api_key';
+let entries = [];
+let extractedRows = [];
+let selectedIds = new Set();
+let editingId = null;
+let currentTab = 0;
+
+// ── Utils ────────────────────────────────────────────────────────────────────
+function generateId() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function todayNZ() {
+  const d = new Date();
+  return `${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(-2)}`;
+}
+function todayISO() { return new Date().toISOString().split('T')[0]; }
+function fmtDateNZ(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return `${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(-2)}`;
+}
+function loadEntries() {
+  try { entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { entries = []; }
+}
+function saveEntries() { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+function getApiKey() { return localStorage.getItem(API_KEY_KEY) || ''; }
+
+function showToast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block'; t.style.animation = 'fadeUp 0.25s ease';
+  setTimeout(() => { t.style.display = 'none'; }, dur);
+}
+
+// ── Setup ────────────────────────────────────────────────────────────────────
+document.getElementById('setup-btn').onclick = () => {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (key) localStorage.setItem(API_KEY_KEY, key);
+  startApp();
+};
+document.getElementById('setup-skip').onclick = startApp;
+
+function startApp() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('nav').style.display = 'grid';
+  loadEntries();
+  document.getElementById('manual-date').value = todayISO();
+  renderLog();
+  updateNavCount();
+}
+
+// Check if key already saved
+if (getApiKey()) { startApp(); }
+
+// Settings button — re-enter API key
+document.getElementById('settings-btn').onclick = () => {
+  const key = prompt('Enter your Anthropic API key (or leave blank to clear):');
+  if (key === null) return;
+  if (key.trim()) { localStorage.setItem(API_KEY_KEY, key.trim()); showToast('✓ API key saved'); }
+  else { localStorage.removeItem(API_KEY_KEY); showToast('API key cleared'); }
+};
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+const tabIds = ['tab-extract', 'tab-manual', 'tab-log'];
+function showTab(i) {
+  currentTab = i;
+  tabIds.forEach((id, j) => {
+    document.getElementById(id).classList.toggle('active', j === i);
+    const lbl = document.getElementById('nav' + j);
+    lbl.classList.toggle('active', j === i);
+  });
+  if (i === 2) renderLog();
+}
+
+function updateNavCount() {
+  document.getElementById('nav2').textContent = entries.length ? `Log (${entries.length})` : 'Log';
+}
+
+// ── Image Handling ────────────────────────────────────────────────────────────
+let imageQueue = []; // array of {base64, type, name}
+
+function handleFileInput(e) {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+  clearExtracted();
+  imageQueue = [];
+
+  let loaded = 0;
+  const thumbs = document.getElementById('preview-thumbs');
+  thumbs.innerHTML = '';
+
+  files.forEach((file, i) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      imageQueue.push({ base64: ev.target.result.split(',')[1], type: file.type, name: file.name });
+      // thumbnail
+      const img = document.createElement('img');
+      img.src = ev.target.result;
+      img.style.cssText = 'height:60px;width:60px;object-fit:cover;border-radius:8px;border:1px solid #1e3a50;';
+      thumbs.appendChild(img);
+      loaded++;
+      if (loaded === files.length) {
+        document.getElementById('preview-wrap').style.display = 'block';
+        document.getElementById('upload-zone').style.display = 'none';
+        document.getElementById('extract-btn').style.display = 'block';
+        document.getElementById('extract-btn').textContent = `🔍 Extract ${files.length} Image${files.length > 1 ? 's' : ''}`;
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+}
+document.getElementById('file-library').onchange = handleFileInput;
+document.getElementById('file-camera').onchange = handleFileInput;
+
+document.getElementById('clear-img').onclick = () => {
+  imageQueue = [];
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('upload-zone').style.display = 'block';
+  document.getElementById('extract-btn').style.display = 'none';
+  clearExtracted();
+};
+
+// ── Extract ───────────────────────────────────────────────────────────────────
+document.getElementById('extract-btn').onclick = extractAllImages;
+
+async function extractOneImage(imgData, index, total) {
+  document.getElementById('loading-text').textContent = `Extracting image ${index} of ${total}…`;
+  const key = getApiKey();
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: imgData.type, data: imgData.base64 } },
+          { type: 'text', text: `Extract all vehicle registration plates and dates from this image.
+Return ONLY a JSON array, no markdown, no explanation. Format:
+[{"date":"DD/MM/YY","registration":"PLATE"},...]
+Rules:
+- If no date visible, use today: ${todayNZ()}
+- Normalise all registrations to UPPERCASE
+- For dash-separated plate lists (text messages), extract each plate individually
+- Ignore job numbers and internal reference numbers (purely numeric strings)
+- Only include actual NZ registration plates (letter+number combinations)` }
+        ]
+      }]
+    })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  const text = data.content?.find(b => b.type === 'text')?.text || '[]';
+  const clean = text.replace(/```json|```/g, '').trim();
+  return JSON.parse(clean);
+}
+
+async function extractAllImages() {
+  const key = getApiKey();
+  if (!key) { showToast('⚠️ No API key — tap ⚙️ to add one'); return; }
+  if (!imageQueue.length) return;
+
+  document.getElementById('extract-btn').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('extract-error').style.display = 'none';
+
+  const allRows = [];
+  const errors = [];
+
+  for (let i = 0; i < imageQueue.length; i++) {
+    try {
+      const rows = await extractOneImage(imageQueue[i], i + 1, imageQueue.length);
+      allRows.push(...rows);
+    } catch(e) {
+      errors.push(`Image ${i+1}: ${e.message}`);
+    }
+  }
+
+  document.getElementById('loading').style.display = 'none';
+
+  if (errors.length) {
+    document.getElementById('extract-error').textContent = errors.join(' | ');
+    document.getElementById('extract-error').style.display = 'block';
+  }
+
+  if (allRows.length) {
+    // Deduplicate by registration
+    const seen = new Set();
+    extractedRows = allRows
+      .filter(r => { if (seen.has(r.registration)) return false; seen.add(r.registration); return true; })
+      .map(r => ({ ...r, company: 'Ezi', id: generateId(), selected: true }));
+    renderExtracted();
+  } else if (!errors.length) {
+    document.getElementById('extract-error').textContent = 'No plates found in images.';
+    document.getElementById('extract-error').style.display = 'block';
+    document.getElementById('extract-btn').style.display = 'block';
+  }
+}
+
+function renderExtracted() {
+  const list = document.getElementById('extracted-list');
+  list.innerHTML = '';
+  if (!extractedRows.length) return;
+  document.getElementById('extract-label').style.display = 'block';
+  document.getElementById('save-bar').style.display = 'flex';
+
+  extractedRows.forEach(row => {
+    const div = document.createElement('div');
+    div.className = 'ext-row' + (row.selected ? '' : ' deselected');
+    div.innerHTML = `
+      <span class="ext-check" data-id="${row.id}">${row.selected ? '✅' : '⬜'}</span>
+      <input class="cell-input" data-id="${row.id}" data-field="date" value="${row.date}" placeholder="Date">
+      <input class="cell-input cell-mono" data-id="${row.id}" data-field="registration" value="${row.registration}" placeholder="Rego">
+      <input class="cell-input" data-id="${row.id}" data-field="company" value="${row.company}" placeholder="Co.">
+    `;
+    list.appendChild(div);
+  });
+
+  // Checkbox toggle
+  list.querySelectorAll('.ext-check').forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.id;
+      const row = extractedRows.find(r => r.id === id);
+      if (row) { row.selected = !row.selected; renderExtracted(); }
+    };
+  });
+
+  // Field edit — stop propagation
+  list.querySelectorAll('.cell-input').forEach(input => {
+    input.oninput = e => {
+      const { id, field } = e.target.dataset;
+      const row = extractedRows.find(r => r.id === id);
+      if (row) row[field] = field === 'registration' ? e.target.value.toUpperCase() : e.target.value;
+    };
+    input.onclick = e => e.stopPropagation();
+  });
+
+  updateSaveBtn();
+}
+
+function updateSaveBtn() {
+  const count = extractedRows.filter(r => r.selected).length;
+  document.getElementById('save-btn').textContent = `✓ Save ${count} entr${count === 1 ? 'y' : 'ies'}`;
+}
+
+function clearExtracted() {
+  extractedRows = [];
+  document.getElementById('extracted-list').innerHTML = '';
+  document.getElementById('extract-label').style.display = 'none';
+  document.getElementById('save-bar').style.display = 'none';
+  document.getElementById('extract-error').style.display = 'none';
+}
+
+document.getElementById('save-btn').onclick = () => {
+  const toSave = extractedRows.filter(r => r.selected).map(({ id, selected, ...r }) => ({ ...r, id: generateId() }));
+  if (!toSave.length) return;
+  entries = [...toSave, ...entries];
+  saveEntries(); updateNavCount();
+  showToast(`✓ ${toSave.length} entr${toSave.length===1?'y':'ies'} saved`);
+  clearExtracted();
+  imageQueue = [];
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('upload-zone').style.display = 'block';
+  document.getElementById('extract-btn').style.display = 'none';
+  showTab(2);
+};
+
+document.getElementById('clear-extracted-btn').onclick = clearExtracted;
+
+// ── Manual Entry ──────────────────────────────────────────────────────────────
+function setMode(m) {
+  document.getElementById('single-section').style.display = m==='single' ? 'block' : 'none';
+  document.getElementById('bulk-section').style.display = m==='bulk' ? 'block' : 'none';
+  document.getElementById('mode-single').classList.toggle('active', m==='single');
+  document.getElementById('mode-bulk').classList.toggle('active', m==='bulk');
+}
+
+function saveManualSingle() {
+  const rego = document.getElementById('manual-rego').value.trim().toUpperCase();
+  if (!rego) return;
+  const date = fmtDateNZ(document.getElementById('manual-date').value) || todayNZ();
+  const company = document.getElementById('manual-company').value || 'Ezi';
+  entries = [{ date, registration: rego, company, id: generateId() }, ...entries];
+  saveEntries(); updateNavCount();
+  document.getElementById('manual-rego').value = '';
+  showToast('✓ Entry saved');
+  showTab(2);
+}
+
+function saveManualBulk() {
+  const raw = document.getElementById('bulk-text').value;
+  const plates = raw.split(/[-\n,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  if (!plates.length) return;
+  const date = fmtDateNZ(document.getElementById('manual-date').value) || todayNZ();
+  const company = document.getElementById('manual-company').value || 'Ezi';
+  const newRows = plates.map(r => ({ date, registration: r, company, id: generateId() }));
+  entries = [...newRows, ...entries];
+  saveEntries(); updateNavCount();
+  document.getElementById('bulk-text').value = '';
+  showToast(`✓ ${newRows.length} entries saved`);
+  showTab(2);
+}
+
+// ── Log ───────────────────────────────────────────────────────────────────────
+function renderLog() {
+  const filter = (document.getElementById('log-filter').value || '').toLowerCase();
+  const filtered = entries.filter(e =>
+    !filter ||
+    (e.registration||'').toLowerCase().includes(filter) ||
+    (e.date||'').includes(filter) ||
+    (e.company||'').toLowerCase().includes(filter)
+  );
+  document.getElementById('log-count').textContent = `${filtered.length} ENTRIES`;
+  const list = document.getElementById('log-list');
+  list.innerHTML = '';
+
+  if (!filtered.length) {
+    list.innerHTML = '<div id="empty-log">No entries yet</div>';
+    return;
+  }
+
+  filtered.forEach(row => {
+    if (editingId === row.id) {
+      const wrap = document.createElement('div');
+      wrap.className = 'edit-row';
+      wrap.innerHTML = `
+        <div class="edit-grid">
+          <input class="cell-input" id="edit-date" value="${row.date}" placeholder="Date">
+          <input class="cell-input cell-mono" id="edit-rego" value="${row.registration}" placeholder="Rego" oninput="this.value=this.value.toUpperCase()">
+          <input class="cell-input" id="edit-co" value="${row.company}" placeholder="Co.">
+        </div>
+        <div class="edit-btns">
+          <button class="btn btn-sm btn-success" onclick="saveEdit('${row.id}')">✓ Save</button>
+          <button class="btn btn-sm btn-dark" onclick="cancelEdit()">Cancel</button>
+        </div>
+      `;
+      list.appendChild(wrap);
+    } else {
+      const div = document.createElement('div');
+      div.className = 'log-row' + (selectedIds.has(row.id) ? ' selected' : '');
+      div.innerHTML = `
+        <div class="log-check" data-id="${row.id}">${selectedIds.has(row.id) ? '✅' : '⬜'}</div>
+        <div class="log-date">${row.date}</div>
+        <div class="log-rego">${row.registration}</div>
+        <div class="log-co">${row.company}</div>
+        <div class="log-edit" data-id="${row.id}">✏️</div>
+      `;
+      div.querySelector('.log-check').onclick = e => { toggleSelect(row.id); e.stopPropagation(); };
+      div.querySelector('.log-edit').onclick = e => { editingId = row.id; renderLog(); e.stopPropagation(); };
+      list.appendChild(div);
+    }
+  });
+
+  const deleteBtn = document.getElementById('delete-btn');
+  deleteBtn.style.display = selectedIds.size > 0 ? 'inline-block' : 'none';
+  if (selectedIds.size > 0) deleteBtn.textContent = `🗑 Delete ${selectedIds.size}`;
+}
+
+function toggleSelect(id) {
+  selectedIds.has(id) ? selectedIds.delete(id) : selectedIds.add(id);
+  renderLog();
+}
+
+function saveEdit(id) {
+  const date = document.getElementById('edit-date').value;
+  const rego = document.getElementById('edit-rego').value.toUpperCase();
+  const co = document.getElementById('edit-co').value;
+  entries = entries.map(e => e.id === id ? { ...e, date, registration: rego, company: co } : e);
+  saveEntries(); editingId = null; renderLog();
+}
+
+function cancelEdit() { editingId = null; renderLog(); }
+
+function deleteSelected() {
+  if (!selectedIds.size) return;
+  entries = entries.filter(e => !selectedIds.has(e.id));
+  selectedIds.clear(); saveEntries(); updateNavCount(); renderLog();
+  showToast('Deleted');
+}
+
+function copyAll() {
+  const filter = (document.getElementById('log-filter').value || '').toLowerCase();
+  const filtered = entries.filter(e =>
+    !filter || (e.registration||'').toLowerCase().includes(filter) ||
+    (e.date||'').includes(filter) || (e.company||'').toLowerCase().includes(filter)
+  );
+  const header = 'Date\tRegistration\tCompany';
+  const rows = filtered.map(e => `${e.date}\t${e.registration}\t${e.company}`).join('\n');
+  navigator.clipboard.writeText(`${header}\n${rows}`).then(() => showToast(`📋 Copied ${filtered.length} rows`));
+}
+
+function exportCSV() {
+  const filter = (document.getElementById('log-filter').value || '').toLowerCase();
+  const filtered = entries.filter(e =>
+    !filter || (e.registration||'').toLowerCase().includes(filter) ||
+    (e.date||'').includes(filter) || (e.company||'').toLowerCase().includes(filter)
+  );
+  const csv = 'Date,Registration,Company\n' + filtered.map(e => `${e.date},${e.registration},${e.company}`).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'vehicle_log.csv'; a.click();
+  showToast('CSV downloaded');
+}
+</script>
+</body>
+</html>
